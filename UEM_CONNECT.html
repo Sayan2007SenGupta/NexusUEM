@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusUEM - Student Web Portal</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #4285F4;
+            --secondary: #34A853;
+            --light-bg: #f8f9fa;
+            --dark-text: #343a40;
+            --sidebar-width: 260px;
+        }
+
+        body {
+            background-color: var(--light-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* --- AUTH SCREEN --- */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 2000;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .auth-card {
+            width: 450px; padding: 40px; border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center;
+            background: white;
+        }
+        .upload-zone {
+            border: 2px dashed #ced4da; border-radius: 10px; padding: 30px;
+            margin: 20px 0; cursor: pointer; transition: 0.3s; background: #fdfdfd;
+        }
+        .upload-zone:hover { border-color: var(--primary); background: #f0f7ff; }
+        #card-preview { max-width: 100%; max-height: 180px; display: none; margin-top: 15px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+        /* --- LAYOUT --- */
+        .wrapper { display: flex; height: 100vh; }
+        
+        /* Sidebar */
+        #sidebar {
+            width: var(--sidebar-width); background: white; border-right: 1px solid #dee2e6;
+            display: flex; flex-direction: column; padding: 25px 20px;
+            transition: 0.3s; height: 100vh; position: fixed;
+        }
+        .brand { font-size: 26px; font-weight: 800; color: var(--primary); margin-bottom: 50px; display: flex; align-items: center; gap: 10px; letter-spacing: -0.5px; }
+        .nav-link {
+            color: #6c757d; font-weight: 600; padding: 14px 20px; border-radius: 12px;
+            margin-bottom: 8px; transition: all 0.2s ease; display: flex; align-items: center; gap: 15px; font-size: 15px;
+        }
+        .nav-link:hover, .nav-link.active { background-color: #e8f0fe; color: var(--primary); transform: translateX(5px); }
+        .nav-link i { width: 20px; text-align: center; font-size: 18px; }
+
+        /* Main Content */
+        #content { flex: 1; padding: 30px; margin-left: var(--sidebar-width); overflow-y: auto; height: 100vh; }
+        .page-section { display: none; animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .page-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- COMPONENTS --- */
+        .card-custom {
+            border: none; border-radius: 16px; background: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.04); transition: 0.3s; overflow: hidden;
+        }
+        .card-custom:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        
+        /* Chat Layout */
+        .chat-container { display: flex; height: 82vh; background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 5px 25px rgba(0,0,0,0.05); border: 1px solid #eee; }
+        .chat-list { width: 320px; border-right: 1px solid #f0f0f0; overflow-y: auto; background: #fff; }
+        .chat-window { flex: 1; display: flex; flex-direction: column; background: #fafafa; }
+        .chat-header { padding: 15px 25px; border-bottom: 1px solid #f0f0f0; background: white; display: flex; align-items: center; justify-content: space-between; z-index: 10; }
+        .chat-body { flex: 1; padding: 25px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        .chat-input { padding: 20px; border-top: 1px solid #f0f0f0; background: white; display: flex; align-items: center; gap: 15px; }
+        
+        /* Messages */
+        .message { 
+            max-width: 75%; padding: 12px 18px; border-radius: 18px; font-size: 15px; position: relative; cursor: pointer; line-height: 1.5; box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+        }
+        .message.received { background: white; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #eee; }
+        .message.sent { background: #e3f2fd; align-self: flex-end; border-bottom-right-radius: 4px; color: #0d47a1; border: 1px solid #d0e4fc; }
+        .message .star-icon { position: absolute; top: -10px; right: -5px; color: #ffc107; font-size: 16px; display: none; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+        .message.starred .star-icon { display: block; }
+        
+        /* Folder View */
+        .folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 25px; }
+        .folder-card { text-align: center; padding: 25px; border: 1px solid #eee; border-radius: 12px; cursor: pointer; transition: 0.2s; background: white; }
+        .folder-card:hover { border-color: var(--primary); box-shadow: 0 5px 15px rgba(66, 133, 244, 0.1); }
+        .folder-icon { font-size: 45px; color: #ffca28; margin-bottom: 12px; }
+
+        /* Profile */
+        .profile-cover { height: 180px; background: linear-gradient(135deg, #4285F4, #34A853); border-radius: 16px 16px 0 0; }
+        .profile-avatar { width: 120px; height: 120px; border-radius: 50%; border: 5px solid white; margin-top: -60px; margin-left: 40px; background: #eee; object-fit: cover; font-size: 45px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .data-label { font-size: 0.7rem; text-transform: uppercase; color: #888; font-weight: 700; margin-bottom: 5px; letter-spacing: 0.8px; }
+        .data-value { font-size: 1rem; color: #333; font-weight: 500; margin-bottom: 25px; border-bottom: 1px solid #f0f0f0; padding-bottom: 5px; }
+        .badge-custom { padding: 8px 14px; border-radius: 30px; font-weight: 500; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <div class="brand justify-content-center mb-2">
+                <i class="fas fa-graduation-cap"></i> NexusUEM
+            </div>
+            <p class="text-muted mb-4">Upload your UEM Library Card to Verify Identity</p>
+            
+            <div class="upload-zone" onclick="document.getElementById('lib-card-input').click()">
+                <div id="upload-placeholder">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-secondary mb-3"></i>
+                    <p class="mb-0 text-muted fw-medium">Click to Upload Library Card</p>
+                </div>
+                <img id="card-preview" src="" alt="Preview">
+            </div>
+            <input type="file" id="lib-card-input" hidden accept="image/*" onchange="handleCardUpload(this)">
+            
+            <div id="scan-loader" class="d-none mb-3 text-primary fw-bold">
+                <div class="spinner-border spinner-border-sm me-2"></div> AI Extracting Data...
+            </div>
+            
+            <button class="btn btn-primary w-100 py-2 fw-bold" onclick="startSecureScan()">Verify & Enter Dashboard</button>
+        </div>
+    </div>
+
+    <div class="wrapper">
+        <nav id="sidebar">
+            <div class="brand">
+                <i class="fas fa-graduation-cap"></i> NexusUEM
+            </div>
+            <div class="nav flex-column">
+                <a href="#" class="nav-link active" onclick="switchTab('find-help', this)"><i class="fas fa-search"></i> Find Help</a>
+                <a href="#" class="nav-link" onclick="switchTab('materials', this)"><i class="fas fa-book-open"></i> Study Materials</a>
+                <a href="#" class="nav-link" onclick="switchTab('chat', this)"><i class="fas fa-comments"></i> Messages</a>
+                <a href="#" class="nav-link" onclick="switchTab('market', this)"><i class="fas fa-store"></i> Marketplace</a>
+                <a href="#" class="nav-link" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> My Profile</a>
+                <a href="#" class="nav-link mt-auto text-danger" onclick="location.reload()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </nav>
+
+        <main id="content">
+            <div class="d-flex justify-content-between align-items-center mb-5">
+                <div>
+                    <h2 id="page-title" class="fw-bold m-0 text-dark">Find Help</h2>
+                    <p class="text-muted m-0" id="welcome-msg">Welcome back, Student</p>
+                </div>
+                <div class="dropdown">
+                    <button class="btn btn-white position-relative shadow-sm rounded-circle p-2" data-bs-toggle="dropdown">
+                        <i class="fas fa-bell fa-lg text-secondary"></i>
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light">3</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end p-3 shadow border-0" style="width: 320px; border-radius: 12px;">
+                        <li><h6 class="dropdown-header text-uppercase small fw-bold">Recent Notifications</h6></li>
+                        <li><div class="d-flex align-items-center p-2 rounded hover-bg"><div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle me-3"><i class="fas fa-comment-dots"></i></div> <small class="text-dark">Rahul Sharma sent a message</small></div></li>
+                        <li><div class="d-flex align-items-center p-2 rounded hover-bg"><div class="bg-success bg-opacity-10 text-success p-2 rounded-circle me-3"><i class="fas fa-tag"></i></div> <small class="text-dark">New listing: Engineering Drawing Set</small></div></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div id="find-help" class="page-section active">
+                <div class="card p-4 mb-5 border-0 shadow-sm rounded-4">
+                    <div class="input-group input-group-lg mb-3">
+                        <span class="input-group-text bg-white border-end-0 ps-3"><i class="fas fa-search text-muted"></i></span>
+                        <input type="text" id="help-search" class="form-control border-start-0" placeholder="Search for tutors, subjects, or peers... (Press Enter)">
+                        <button class="btn btn-primary px-4" onclick="document.getElementById('help-search').dispatchEvent(new KeyboardEvent('keypress', {'key':'Enter'}))">Search</button>
+                    </div>
+                    
+                    <button class="btn btn-link text-decoration-none p-0 mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#filters">
+                        <i class="fas fa-filter me-1"></i> Advanced Filters
+                    </button>
+
+                    <div class="collapse" id="filters">
+                        <div class="card card-body bg-light border-0 rounded-3">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted fw-bold">YEAR</label>
+                                    <select class="form-select border-0 shadow-sm">
+                                        <option selected>All Years</option>
+                                        <option>1st Year</option><option>2nd Year</option><option>3rd Year</option><option>4th Year</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted fw-bold">SEMESTER</label>
+                                    <select class="form-select border-0 shadow-sm">
+                                        <option selected>All Semesters</option>
+                                        <option>Sem 1</option><option>Sem 2</option><option>Sem 3</option><option>Sem 4</option>
+                                        <option>Sem 5</option><option>Sem 6</option><option>Sem 7</option><option>Sem 8</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small text-muted fw-bold">SUBJECT</label>
+                                    <select class="form-select border-0 shadow-sm">
+                                        <option selected disabled>Select Subject</option>
+                                        <option>C Programming</option><option>Python</option><option>Chemistry</option>
+                                        <option>Maths (Calculus)</option><option>Maths (Statistics)</option>
+                                        <option>Basic Electrical (BEE)</option><option>Basic Electronics</option>
+                                        <option>English</option><option>ESP & SDP</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h5 class="mb-4 text-dark fw-bold">Recommended Peers</h5>
+                <div class="row g-4" id="peers-grid">
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card-custom p-4 d-flex align-items-center">
+                            <img src="https://i.pravatar.cc/150?img=11" class="rounded-circle me-3" width="70" height="70" style="cursor:pointer" onclick="viewPeerProfile('Rahul Sharma')">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1 fw-bold text-dark" style="cursor:pointer" onclick="viewPeerProfile('Rahul Sharma')">Rahul Sharma</h6>
+                                <small class="text-muted d-block mb-2">CSE • 2nd Year</small>
+                                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">Maths (Calculus)</span>
+                            </div>
+                            <button class="btn btn-outline-primary btn-sm rounded-circle p-2" style="width:40px; height:40px;" onclick="startChat('Rahul Sharma')"><i class="fas fa-comment"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="materials" class="page-section">
+                <div id="materials-main">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h5 class="text-muted m-0">Your Stream (CSE - 1st Year)</h5>
+                        <button class="btn btn-success shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadModal"><i class="fas fa-cloud-upload-alt me-2"></i> Upload Material</button>
+                    </div>
+                    <div class="folder-grid">
+                        <div class="folder-card" onclick="openFolder('Mathematics-II')">
+                            <i class="fas fa-folder folder-icon"></i>
+                            <h6 class="fw-bold text-dark">Mathematics-II</h6>
+                            <small class="text-muted">12 Files</small>
+                        </div>
+                        <div class="folder-card" onclick="openFolder('Physics')">
+                            <i class="fas fa-folder folder-icon"></i>
+                            <h6 class="fw-bold text-dark">Physics</h6>
+                            <small class="text-muted">8 Files</small>
+                        </div>
+                        <div class="folder-card" onclick="openFolder('Basic Electronics')">
+                            <i class="fas fa-folder folder-icon"></i>
+                            <h6 class="fw-bold text-dark">Basic Electronics</h6>
+                            <small class="text-muted">5 Files</small>
+                        </div>
+                    </div>
+                </div>
+                <div id="materials-sub" class="d-none">
+                    <div class="d-flex align-items-center mb-4">
+                        <button class="btn btn-light rounded-circle me-3 shadow-sm" onclick="closeFolder()"><i class="fas fa-arrow-left"></i></button>
+                        <h4 class="m-0 fw-bold" id="current-folder-name">Folder Name</h4>
+                    </div>
+                    <div class="list-group shadow-sm rounded-4">
+                        <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-3 border-0 border-bottom">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-danger bg-opacity-10 p-2 rounded me-3"><i class="fas fa-file-pdf text-danger fa-lg"></i></div>
+                                <div><div class="fw-bold text-dark">Chapter_1_Notes.pdf</div><small class="text-muted">Uploaded by Rahul • 2 days ago</small></div>
+                            </div>
+                            <span class="badge bg-light text-dark">2.4 MB</span>
+                        </a>
+                        <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-3 border-0">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary bg-opacity-10 p-2 rounded me-3"><i class="fas fa-file-word text-primary fa-lg"></i></div>
+                                <div><div class="fw-bold text-dark">Assignment_Q.docx</div><small class="text-muted">Uploaded by Admin • 1 week ago</small></div>
+                            </div>
+                            <span class="badge bg-light text-dark">500 KB</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="chat" class="page-section">
+                <div class="chat-container">
+                    <div class="chat-list">
+                        <div class="p-3 border-bottom bg-white sticky-top">
+                            <input type="text" class="form-control rounded-pill bg-light border-0" placeholder="Search chats...">
+                        </div>
+                        <div class="list-group list-group-flush">
+                            <a href="#" class="list-group-item list-group-item-action border-0 py-3 active d-flex align-items-center" onclick="loadChat('Nexus AI', true, this)">
+                                <div class="bg-primary rounded-circle text-white d-flex align-items-center justify-content-center me-3 shadow-sm" style="width:45px; height:45px;"><i class="fas fa-robot"></i></div>
+                                <div><div class="fw-bold mb-1">Nexus AI</div><small class="text-truncate d-block" style="max-width:180px;">How can I help you today?</small></div>
+                            </a>
+                            <a href="#" class="list-group-item list-group-item-action border-0 py-3 d-flex align-items-center" onclick="loadChat('Rahul Sharma', false, this)">
+                                <img src="https://i.pravatar.cc/150?img=11" class="rounded-circle me-3 shadow-sm" width="45">
+                                <div><div class="fw-bold mb-1">Rahul Sharma</div><small class="text-muted">Sure, 2 PM works.</small></div>
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-window">
+                        <div class="chat-header shadow-sm">
+                            <div class="d-flex align-items-center" style="cursor:pointer;" onclick="viewPeerProfile(document.getElementB
